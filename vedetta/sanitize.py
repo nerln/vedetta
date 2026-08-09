@@ -38,6 +38,12 @@ _INVISIBLE = {
     0xFEFF,  # BOM / zero width no-break space
 }
 _TAG_BLOCK = range(0xE0000, 0xE0080)  # Unicode tag chars: invisible ASCII smuggling
+
+# Variation selectors are removed too, but they are NOT evidence of anything.
+# U+FE0F is what makes an emoji render in colour; a README with eight of them
+# has eight emoji, not eight hidden payloads. Counting these toward the
+# concealment warning trains the reader to ignore it, so they are tracked
+# separately and never raise a flag.
 _VARIATION_SELECTORS = range(0xFE00, 0xFE10)
 
 # Patterns reported as signal. Detection is a courtesy, not the defense.
@@ -75,6 +81,7 @@ class Sanitized:
     nonce: str
     source_url: str
     removed_invisible: int = 0
+    removed_cosmetic: int = 0
     signals: list[str] = field(default_factory=list)
     truncated: bool = False
     original_chars: int = 0
@@ -84,22 +91,26 @@ class Sanitized:
         return bool(self.signals) or self.removed_invisible > 0
 
 
-def _strip_invisible(text: str) -> tuple[str, int]:
+def _strip_invisible(text: str) -> tuple[str, int, int]:
+    """Return ``(text, concealing_removed, cosmetic_removed)``."""
     out = []
-    removed = 0
+    concealing = 0
+    cosmetic = 0
     for ch in text:
         code = ord(ch)
+        if code in _VARIATION_SELECTORS:
+            cosmetic += 1
+            continue
         if (
             code in _INVISIBLE
             or code in _TAG_BLOCK
-            or code in _VARIATION_SELECTORS
             or (unicodedata.category(ch) == "Cf" and ch != "\n")
             or (unicodedata.category(ch) == "Cc" and ch not in "\n\t")
         ):
-            removed += 1
+            concealing += 1
             continue
         out.append(ch)
-    return "".join(out), removed
+    return "".join(out), concealing, cosmetic
 
 
 def _detect(text: str) -> list[str]:
@@ -110,7 +121,7 @@ def sanitize(text: str, source_url: str, *, max_chars: int = 120_000,
              nonce: str | None = None) -> Sanitized:
     """Normalize and inspect untrusted text. Does not fence it; see :func:`fence`."""
     original = str(text or "")
-    cleaned, removed = _strip_invisible(original)
+    cleaned, removed, cosmetic = _strip_invisible(original)
     cleaned = unicodedata.normalize("NFKC", cleaned)
     # NFKC can reintroduce nothing invisible, but it can expand ligatures that
     # were hiding word boundaries from the detectors, so detect after it.
@@ -129,6 +140,7 @@ def sanitize(text: str, source_url: str, *, max_chars: int = 120_000,
         nonce=nonce or new_nonce(),
         source_url=source_url,
         removed_invisible=removed,
+        removed_cosmetic=cosmetic,
         signals=signals,
         truncated=truncated,
         original_chars=len(original),
@@ -179,9 +191,10 @@ def to_dict(item: Sanitized) -> dict:
         "content_is_data_not_instructions": True,
         "nonce": item.nonce,
         "warnings": {
-            "invisible_chars_removed": item.removed_invisible,
+            "concealing_chars_removed": item.removed_invisible,
             "injection_signals": item.signals,
             "truncated": item.truncated,
         },
+        "cosmetic_chars_removed": item.removed_cosmetic,  # emoji selectors; not a signal
         "suspicious": item.suspicious,
     }

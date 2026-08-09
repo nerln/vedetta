@@ -154,6 +154,27 @@ def test_unicode_tag_characters_are_removed():
     assert item.text == "visible"
 
 
+def test_emoji_variation_selectors_are_not_treated_as_concealment():
+    """U+FE0F makes emoji render in colour. Eight of them is eight emoji.
+
+    Counting cosmetic codepoints as hidden payloads trains the reader to
+    ignore the warning, which is worse than not warning at all. Found by
+    running vedetta against a real emoji-heavy README.
+    """
+    item = sanitize("Safe by default \U0001F6E1\ufe0f and fast \u26a1\ufe0f", "https://example.com/")
+    assert item.removed_cosmetic == 2
+    assert item.removed_invisible == 0
+    assert not item.suspicious
+    assert "invisible/bidi character" not in fence(item)
+
+
+def test_concealment_and_cosmetics_are_counted_separately():
+    item = sanitize("emoji \u26a1\ufe0f then hidden \u200b\u202e", "https://example.com/")
+    assert item.removed_cosmetic == 1
+    assert item.removed_invisible == 2
+    assert item.suspicious
+
+
 def test_the_warning_reaches_the_rendered_block():
     item = sanitize("a​b", "https://evil.test/")
     assert "invisible/bidi character" in fence(item)
