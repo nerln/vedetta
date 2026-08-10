@@ -276,11 +276,12 @@ def test_ordinary_atom_still_parses():
 
 # ------------------------------------------------------------------- no secrets
 
-def test_fetch_refuses_to_send_authorization_headers():
+def test_fetch_refuses_raw_credential_headers():
+    """Secrets may only travel as a typed, host-bound Credential — see test_auth.py."""
     from vedetta.net import fetch
-    with pytest.raises(FetchError, match="unauthenticated"):
+    with pytest.raises(FetchError, match="refusing a raw"):
         fetch("https://example.com", headers={"Authorization": "Bearer x"})
-    with pytest.raises(FetchError, match="unauthenticated"):
+    with pytest.raises(FetchError, match="refusing a raw"):
         fetch("https://example.com", headers={"Cookie": "session=x"})
 
 
@@ -288,8 +289,7 @@ def test_no_module_reads_a_credential_store():
     """A grep-level invariant: vedetta must never learn to read cookies."""
     import pathlib
     root = pathlib.Path(__file__).resolve().parent.parent / "vedetta"
-    forbidden = ("browser_cookie", "cookiejar", "Login Data", "keyring",
-                 "os.environ.get(\"GITHUB_TOKEN", "netrc")
+    forbidden = ("browser_cookie", "cookiejar", "Login Data", "keyring", "netrc")
     for path in root.rglob("*.py"):
         body = path.read_text(encoding="utf-8")
         for needle in forbidden:

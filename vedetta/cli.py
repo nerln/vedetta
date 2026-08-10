@@ -99,6 +99,11 @@ def build_parser() -> argparse.ArgumentParser:
     def add(name: str, help_text: str):
         return sub.add_parser(name, parents=[common], help=help_text)
 
+    p = add("search", "search the public web (no API key)")
+    p.add_argument("query")
+    p.add_argument("-n", "--limit", type=int, default=10)
+    p.add_argument("--engine", default=None, help="force one engine instead of the chain")
+
     p = add("web", "read one public web page as text")
     p.add_argument("url")
 
@@ -124,6 +129,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-r", "--subreddit", default=None)
     p.add_argument("-n", "--limit", type=int, default=15)
 
+    p = add("hn-item", "read one Hacker News thread with its comments")
+    p.add_argument("item_id")
+
+    p = add("so", "search Stack Exchange (default: Stack Overflow)")
+    p.add_argument("query")
+    p.add_argument("-s", "--site", default="stackoverflow")
+    p.add_argument("-n", "--limit", type=int, default=15)
+    p.add_argument("--answers", type=int, default=2, help="answer bodies per question; 0 to skip")
+
+    p = add("lobsters", "Lobsters front page, or one tag")
+    p.add_argument("-t", "--tag", default=None)
+    p.add_argument("-n", "--limit", type=int, default=25)
+
+    add("v2ex", "V2EX hot topics")
+
     p = add("papers", "search scholarly literature (OpenAlex)")
     p.add_argument("query")
     p.add_argument("-n", "--limit", type=int, default=10)
@@ -133,11 +153,59 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-n", "--limit", type=int, default=20)
 
     add("doctor", "check outbound reachability of each source")
+
+    p = add("auth", "manage optional read-only credentials")
+    auth_sub = p.add_subparsers(dest="auth_command", required=True)
+    auth_sub.add_parser("status", help="which platforms are configured (never shows values)")
+    q = auth_sub.add_parser("set", help="store a credential, read from stdin")
+    q.add_argument("platform")
+    q = auth_sub.add_parser("clear", help="remove a stored credential")
+    q.add_argument("platform")
     return parser
+
+
+def _auth(args) -> int:
+    from . import auth as auth_module
+
+    if args.auth_command == "status":
+        rows = auth_module.status()
+        if args.format == "json":
+            print(json.dumps(rows, indent=2))
+            return 0
+        print("# vedetta credentials\n")
+        print("  Optional and read-only. vedetta issues GET only — there is no code")
+        print("  path that can post, delete or follow. Browser cookie stores are")
+        print("  never read; you paste a value in yourself.\n")
+        for row in rows:
+            mark = "set    " if row["configured"] else "not set"
+            print(f"  [{mark}] {row['platform']:<10} {row['header']}: {row['hint']}")
+            if row["note"]:
+                print(f"              {row['note']}")
+        print(f"\n  Store: {auth_module._store_path()}")
+        return 0
+
+    if args.auth_command == "set":
+        # Read from stdin so the secret never lands in shell history or argv,
+        # where any process listing would show it.
+        print(f"Paste the {args.platform} credential, then press Enter:", file=sys.stderr)
+        value = sys.stdin.readline().strip()
+        path = auth_module.set_credential(args.platform, value)
+        print(f"stored for {args.platform} in {path} (mode 0600)")
+        return 0
+
+    if args.auth_command == "clear":
+        removed = auth_module.clear_credential(args.platform)
+        print(f"{'removed' if removed else 'nothing stored for'} {args.platform}")
+        return 0
+    return 2
 
 
 def _dispatch(args) -> SourceResult:
     hosts = args.allow_host
+    if args.command == "search":
+        from .search import web_search
+
+        return web_search(args.query, limit=args.limit, engine=args.engine)
     if args.command == "web":
         return read_web(args.url, allowed_hosts=hosts, max_chars=args.max_chars)
     if args.command == "repo":
@@ -152,6 +220,18 @@ def _dispatch(args) -> SourceResult:
         return hn_search(args.query, limit=args.limit)
     if args.command == "reddit":
         return reddit_search(args.query, limit=args.limit, subreddit=args.subreddit)
+    if args.command in ("hn-item", "so", "lobsters", "v2ex"):
+        from . import ch_discussion as disc
+
+        if args.command == "hn-item":
+            return disc.hn_item(args.item_id)
+        if args.command == "so":
+            return disc.stackexchange_search(
+                args.query, site=args.site, limit=args.limit, answers=args.answers
+            )
+        if args.command == "lobsters":
+            return disc.lobsters(tag=args.tag, limit=args.limit)
+        return disc.v2ex_hot()
     if args.command == "papers":
         return papers_search(args.query, limit=args.limit)
     if args.command == "feed":
@@ -206,10 +286,19 @@ def main(argv: list[str] | None = None) -> int:
     args.max_chars = args.max_chars or 120_000
     if args.command == "doctor":
         return _doctor(args.format)
+    if args.command == "auth":
+        try:
+            return _auth(args)
+        except FetchError as exc:
+            print(f"vedetta: {exc}", file=sys.stderr)
+            return 2
     try:
         result = _dispatch(args)
     except FetchError as exc:
-        print(f"vedetta: refused or failed: {exc}", file=sys.stderr)
+        # A stored secret must never surface in an error message.
+        from .auth import scrub
+
+        print(f"vedetta: refused or failed: {scrub(exc)}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         return 130

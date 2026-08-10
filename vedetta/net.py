@@ -256,8 +256,20 @@ def fetch(
     max_bytes: int = DEFAULT_MAX_BYTES,
     accept: str = "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5",
     headers: dict[str, str] | None = None,
+    credential=None,
 ) -> FetchResult:
-    """Fetch a public URL. Every redirect hop is revalidated from scratch."""
+    """GET a public URL. Every redirect hop is revalidated from scratch.
+
+    There is deliberately no ``method`` parameter. vedetta reads; it has no code
+    path that writes, so no amount of confusion can make it post, delete or
+    follow. That is what keeps the optional credential layer in
+    :mod:`vedetta.auth` from becoming a way to act as the user.
+
+    *credential*, when given, is a :class:`vedetta.auth.Credential` — a typed
+    object carrying its own host binding, not a free-form header. Raw ``Cookie``
+    and ``Authorization`` values passed through *headers* stay refused, so a
+    caller cannot smuggle a secret past the host check.
+    """
     hops: list[str] = []
     current = url
     context = ssl.create_default_context()
@@ -278,10 +290,23 @@ def fetch(
         }
         if headers:
             for key, value in headers.items():
-                # Never let a caller inject hop-by-hop or auth headers.
+                # A secret may only arrive as a typed, host-bound Credential.
+                # Free-form headers can never carry one.
                 if key.lower() in ("authorization", "cookie", "proxy-authorization"):
-                    raise FetchError(f"refusing to send {key} header; vedetta is unauthenticated")
+                    raise FetchError(
+                        f"refusing a raw {key} header; configure a credential with "
+                        "`vedetta auth set` so it stays bound to its own hosts"
+                    )
                 request_headers[key] = value
+
+        if credential is not None:
+            # Re-checked on every hop, not once before the first request: a
+            # redirect off the credential's hosts must drop the secret, and the
+            # loop re-enters here with the new host each time.
+            if credential.applies_to(host):
+                request_headers[credential.header] = credential.value
+            else:
+                request_headers.pop(credential.header, None)
 
         scheme = normalized.split("://", 1)[0]
         if scheme == "https":

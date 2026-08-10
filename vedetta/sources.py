@@ -31,6 +31,12 @@ PYPI_HOST = "pypi.org"
 NPM_HOST = "registry.npmjs.org"
 OPENALEX_HOST = "api.openalex.org"
 
+# Reddit serves anonymous clients a block page unless the UA looks like a browser.
+_BROWSER_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+)
+
 
 @dataclass
 class SourceResult:
@@ -56,19 +62,39 @@ def _fetch_with_backoff(url: str, *, retries: int = 1, **kwargs) -> FetchResult:
     return last
 
 
-def _json_fetch(host: str, path: str, *, timeout: float = 20.0, retries: int = 1) -> Any:
-    """Fetch JSON from a fixed host. The host is never caller-controlled."""
+def _json_fetch(host: str, path: str, *, timeout: float = 20.0, retries: int = 1,
+                platform: str | None = None, headers: dict[str, str] | None = None) -> Any:
+    """Fetch JSON from a fixed host. The host is never caller-controlled.
+
+    *platform* names an optional credential (see :mod:`vedetta.auth`). When one
+    is configured it is attached; when it is not, the request goes out
+    anonymous and a refusal is reported as such.
+    """
+    from .auth import get_credential
+
+    credential = get_credential(platform) if platform else None
     result = _fetch_with_backoff(
         f"https://{host}{path}",
         allowed_hosts=[host],
         timeout=timeout,
         accept="application/json",
         retries=retries,
+        credential=credential,
+        headers=headers,
     )
     if result.status in (401, 403):
+        if credential is None and platform:
+            raise BlockedByProvider(
+                f"{host} refused an anonymous request (HTTP {result.status}). "
+                f"Configure read-only access with: vedetta auth set {platform}"
+            )
+        if credential is not None:
+            raise BlockedByProvider(
+                f"{host} rejected the stored {platform} credential (HTTP {result.status}); "
+                "it has probably expired. Re-set it with: vedetta auth set " + str(platform)
+            )
         raise BlockedByProvider(
-            f"{host} refused an unauthenticated request (HTTP {result.status}). "
-            "vedetta holds no credentials by design, so there is no fallback."
+            f"{host} refused an unauthenticated request (HTTP {result.status})."
         )
     if result.status == 429:
         raise BlockedByProvider(f"{host} is rate-limiting (HTTP 429); try again later.")
@@ -130,7 +156,7 @@ def github_repo(repo: str) -> SourceResult:
     if not _REPO_RE.match(repo):
         raise FetchError("repo must look like owner/name")
     nonce = new_nonce()
-    data = _json_fetch(GITHUB_API, f"/repos/{quote(repo)}")
+    data = _json_fetch(GITHUB_API, f"/repos/{quote(repo)}", platform="github")
 
     facts = {
         "full_name": data.get("full_name"),
@@ -151,7 +177,7 @@ def github_repo(repo: str) -> SourceResult:
     if data.get("description"):
         items.append(_pack(str(data["description"]), f"https://github.com/{repo} (description)", nonce))
     try:
-        readme = _json_fetch(GITHUB_API, f"/repos/{quote(repo)}/readme")
+        readme = _json_fetch(GITHUB_API, f"/repos/{quote(repo)}/readme", platform="github")
         import base64
         if readme.get("encoding") == "base64":
             body = base64.b64decode(readme.get("content", "")).decode("utf-8", errors="replace")
@@ -167,6 +193,7 @@ def github_search(query: str, *, limit: int = 10) -> SourceResult:
     data = _json_fetch(
         GITHUB_API,
         f"/search/repositories?q={quote_plus(query)}&sort=stars&order=desc&per_page={min(limit, 50)}",
+        platform="github",
     )
     rows = []
     items = []
@@ -280,7 +307,10 @@ def reddit_search(query: str, *, limit: int = 15, subreddit: str | None = None) 
     path += f"?q={quote_plus(query)}&limit={min(limit, 50)}&sort=relevance"
     if subreddit:
         path += "&restrict_sr=1"
-    data = _json_fetch(REDDIT_HOST, path)
+    data = _json_fetch(
+        REDDIT_HOST, path, platform="reddit",
+        headers={"User-Agent": _BROWSER_UA},
+    )
 
     items, rows = [], []
     for child in ((data.get("data") or {}).get("children") or [])[:limit]:
