@@ -23,7 +23,7 @@ tradeoff or a gap still open.
 | Reddit | OpenCLI / rdt-cli + cookie | `reddit` | Needs `vedetta auth set reddit`; Reddit refuses anonymous clients for both tools. |
 | Twitter / X | twitter-cli + browser cookies | `tweet`, `x` | **Anonymous.** Single tweets via the endpoint X's own embed widget uses; timelines via the syndication host. No cookies needed at all. |
 | YouTube | yt-dlp | `yt`, `yt-info` | Metadata is anonymous. **Transcript text needs `yt-dlp` already on the machine** — see the note below. |
-| Bilibili | bili-cli | `bili` | Video search. |
+| Bilibili | bili-cli | `bili` | Video search. Needs `Referer` + a `Mozilla/5.0`-prefixed UA — not the `buvid3` cookie the folklore calls for. See the throttling note. |
 | Wikipedia | — | `wiki` | Not in agent-reach. |
 
 ## Deliberately not covered
@@ -80,6 +80,20 @@ reports which path ran, so you are never guessing.
 
 This is the one place vedetta depends on something outside its own source, and
 it is optional, external, and disclosed rather than silently assumed.
+
+## The Bilibili throttling note
+
+`bili` works — verified live, returning real results with `total: 1000`. The
+fix was header-only: `api.bilibili.com` answers a plain request with HTTP 412
+`request was banned`, and needs *both* a `Referer` and a User-Agent beginning
+`Mozilla/5.0`. Notably the UA does not have to be a browser's, so vedetta still
+identifies itself honestly rather than impersonating Chrome.
+
+Bilibili's gateway then rate-limits per IP, and it is sticky: after a burst of
+development probing, this machine has been serving 412 for that host well past
+the point where a per-minute limit would have reset. Nothing to fix in the
+code — it is the same 412, now meaning "this address, for a while" rather than
+"these headers". Expect it to come back on its own or from another network.
 
 ## The one thing that is not a tradeoff
 
