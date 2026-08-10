@@ -5,6 +5,8 @@ agent orders.
 
 Zero dependencies. No credentials. No installer. No update command.
 
+**[nerln.github.io/vedetta](https://nerln.github.io/vedetta/)**
+
 ```bash
 vedetta search "prompt injection defences"
 vedetta repo Panniantong/agent-reach
@@ -69,7 +71,8 @@ instructions aimed at machine readers actually live.
 
 | | |
 |---|---|
-| Credentials | Holds none. Refuses to send `Authorization` or `Cookie` headers at all. |
+| Writing anything | No code path exists. `fetch()` has no `method` parameter, so nothing can be tricked into posting, deleting or following. |
+| Raw credential headers | Refused. A secret may only travel as a typed, host-bound credential (see below), never as a free-form `Cookie` or `Authorization` header. |
 | Browser cookies | Never read. A test asserts no module learns to. |
 | Installers | None. No `install`, no `update`, no `npx`, no `@latest`, no Docker. |
 | Remote instructions | None. No guide is fetched. No config is downloaded. |
@@ -80,8 +83,8 @@ instructions aimed at machine readers actually live.
 | Dependencies | Zero. Every dependency is a maintainer who can push code onto your machine. |
 
 Sites requiring a login report `BLOCKED`, distinct from a failure. That
-distinction is deliberate: it stops anyone from "fixing" the block by adding a
-cookie store.
+distinction is deliberate: it stops anyone from "fixing" the block by reaching
+for a browser's cookie store.
 
 ## Output
 
@@ -138,8 +141,11 @@ vedetta auth clear reddit
 ## Install
 
 ```bash
-pip install -e ~/dev/vedetta
+git clone https://github.com/nerln/vedetta && pip install -e vedetta
+vedetta doctor
 ```
+
+Python 3.10+. Nothing else.
 
 ## Tests
 
