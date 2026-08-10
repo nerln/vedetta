@@ -21,6 +21,10 @@ tradeoff or a gap still open.
 | Scholarly papers | — | `papers` | OpenAlex. Not in agent-reach. |
 | PyPI / npm / crates | — | `pypi`, `npm`, `crates` | Not in agent-reach at all, and the most useful thing here for vetting a dependency: `npm` reports `has_install_scripts`. |
 | Reddit | OpenCLI / rdt-cli + cookie | `reddit` | Needs `vedetta auth set reddit`; Reddit refuses anonymous clients for both tools. |
+| Twitter / X | twitter-cli + browser cookies | `tweet`, `x` | **Anonymous.** Single tweets via the endpoint X's own embed widget uses; timelines via the syndication host. No cookies needed at all. |
+| YouTube | yt-dlp | `yt`, `yt-info` | Transcripts and metadata, no yt-dlp required. |
+| Bilibili | bili-cli | `bili` | Video search. |
+| Wikipedia | — | `wiki` | Not in agent-reach. |
 
 ## Deliberately not covered
 
@@ -39,17 +43,21 @@ Named plainly rather than buried.
 
 | Capability | agent-reach | vedetta | Status |
 |---|---|---|---|
-| Twitter / X | twitter-cli + cookie | credential slot exists, no channel yet | `vedetta auth set twitter` stores it; the read channel is unwritten. |
-| Instagram / Facebook | OpenCLI + Chrome session | ✗ | Both require a live browser session. A credential slot exists for Instagram. |
+| Instagram / Facebook | OpenCLI + Chrome session | ✗ | Both require a live browser session. A credential slot exists for Instagram; the channel is unwritten. |
 | LinkedIn | `mcp-server-linkedin` | credential slot only | Same. |
 | XiaoHongShu | OpenCLI / MCP + Docker | ✗ | Needs the Docker container or a controlled Chrome session. Out of scope for a zero-dependency tool. |
 | Xueqiu | cookie | credential slot only | Channel unwritten. |
 | Xiaoyuzhou podcast | Groq/OpenAI Whisper | ✗ | Requires a paid transcription key. |
-| V2EX search | ✅ | ✗ (`v2ex_hot` only) | Measured: V2EX exposes no public search. `/api/search` and `/api/topics/search.json` return 404, the v2 API returns 401 without a personal token, and the site delegates search to `sov2ex.com`. Refuses with that explanation rather than filtering the hot list and calling it search. |
+| V2EX search | ✅ | ✗ (`v2ex` hot only) | Measured: V2EX exposes no public search. `/api/search` and `/api/topics/search.json` return 404, the v2 API returns 401 without a personal token, and real search is delegated to `sov2ex.com`. Refuses with that explanation rather than filtering the hot list and calling it search. |
 
-The pattern: everything that needs only a public endpoint is covered and then
-some. Everything still missing needs either a live browser session, a Docker
-container, or a paid key — the three things this tool exists to avoid.
+The pattern: everything reachable through a public endpoint is covered, and in
+several places agent-reach has nothing at all — Stack Exchange, Lobsters,
+Wikipedia, OpenAlex, and the three package registries that make dependency
+vetting possible. What is still missing needs a live browser session, a Docker
+container, or a paid key: the three things this tool exists to avoid.
+
+`vedetta doctor` currently reports **15 of 16 sources reachable**, with Reddit
+the only block — and it names the command that lifts it.
 
 ## The one thing that is not a tradeoff
 

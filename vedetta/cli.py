@@ -148,6 +148,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     add("v2ex", "V2EX hot topics")
 
+    p = add("yt", "YouTube transcript")
+    p.add_argument("video", help="video id or any YouTube URL")
+    p.add_argument("-l", "--lang", default="en")
+
+    p = add("yt-info", "YouTube video metadata")
+    p.add_argument("video")
+
+    p = add("wiki", "Wikipedia article")
+    p.add_argument("title")
+    p.add_argument("-l", "--lang", default="en")
+
+    p = add("bili", "search Bilibili videos")
+    p.add_argument("query")
+    p.add_argument("-n", "--limit", type=int, default=10)
+
     p = add("tweet", "read one tweet (anonymous)")
     p.add_argument("tweet", help="tweet id or status URL")
 
@@ -233,6 +248,16 @@ def _dispatch(args) -> SourceResult:
         return hn_search(args.query, limit=args.limit)
     if args.command == "reddit":
         return reddit_search(args.query, limit=args.limit, subreddit=args.subreddit)
+    if args.command in ("yt", "yt-info", "wiki", "bili"):
+        from . import ch_media
+
+        if args.command == "yt":
+            return ch_media.youtube_transcript(args.video, lang=args.lang)
+        if args.command == "yt-info":
+            return ch_media.youtube_video(args.video)
+        if args.command == "wiki":
+            return ch_media.wikipedia(args.title, lang=args.lang)
+        return ch_media.bilibili_search(args.query, limit=args.limit)
     if args.command in ("tweet", "x"):
         from . import ch_social
 

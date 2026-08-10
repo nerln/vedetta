@@ -6,12 +6,18 @@ agent orders.
 Zero dependencies. No credentials. No installer. No update command.
 
 ```bash
+vedetta search "prompt injection defences"
 vedetta repo Panniantong/agent-reach
-vedetta npm mcporter
-vedetta hn "prompt injection"
+vedetta npm mcporter                     # → has_install_scripts: false
+vedetta yt "https://youtu.be/VIDEO"      # transcript
+vedetta tweet https://x.com/jack/status/20
+vedetta so "python asyncio event loop"
 vedetta papers "sparse autoencoder interpretability"
-vedetta web https://example.com/post
 ```
+
+17 sources, no API keys, no installers, no dependencies.
+See [PARITY.md](PARITY.md) for an honest accounting against `agent-reach`,
+including what is deliberately refused and what is still missing.
 
 ## The problem it solves
 
@@ -90,13 +96,43 @@ the prose someone wrote.
 
 | Command | Host | Needs auth |
 |---|---|---|
-| `repo`, `repos` | api.github.com | no |
-| `pypi` | pypi.org | no |
-| `npm` | registry.npmjs.org | no |
-| `hn` | hn.algolia.com | no |
-| `papers` | api.openalex.org | no |
+| `search` | lite.duckduckgo.com → www.mojeek.com | no |
 | `web`, `feed` | any public host | no |
-| `reddit` | www.reddit.com | blocked without a session |
+| `repo`, `repos` | api.github.com | no (a token only raises rate limits) |
+| `pypi`, `npm`, `crates` | pypi.org, registry.npmjs.org, crates.io | no |
+| `hn`, `hn-item` | hn.algolia.com | no |
+| `so` | api.stackexchange.com | no |
+| `lobsters` | lobste.rs | no |
+| `v2ex` | www.v2ex.com | no |
+| `tweet`, `x` | cdn.syndication.twimg.com, syndication.twitter.com | no |
+| `yt`, `yt-info` | www.youtube.com | no |
+| `bili` | api.bilibili.com | no |
+| `wiki` | *.wikipedia.org | no |
+| `papers` | api.openalex.org | no |
+| `reddit` | www.reddit.com | yes — refuses anonymous clients |
+
+## Optional credentials
+
+Refusing credentials outright cost real coverage, so they exist — narrowly.
+Authentication and injection resistance are separate concerns; the fence works
+either way. What credentials *do* add is answered structurally:
+
+- **No write path.** `fetch()` has no `method` parameter. Nothing can be tricked
+  into posting, deleting or following, because no such code exists.
+- **Never harvested.** No browser profile is ever read. You paste a value in,
+  one platform at a time. `agent-reach` extracts cookies from five browsers.
+- **Bound to their hosts,** re-checked on every redirect hop and dropped the
+  moment one leaves — so a hop to an attacker's domain cannot carry the secret.
+- **Never shown.** Scrubbed from output and from exception messages;
+  `auth status` reports presence only.
+- Stored at `~/.vedetta/credentials.json`, mode 0600 in a 0700 directory, and
+  refused on load if that mode ever loosens.
+
+```bash
+vedetta auth status          # what is configured, never the values
+vedetta auth set reddit      # reads from stdin, not argv
+vedetta auth clear reddit
+```
 
 ## Install
 

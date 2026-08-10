@@ -250,6 +250,12 @@ def _timedtext(base_url: str) -> str:
         raise FetchError("youtube.com returned a caption track that is neither JSON nor XML")
 
 
+def _vtt_line(row: str) -> str:
+    """Strip cue markup, including the second layer YouTube escapes into ``&lt;i&gt;``."""
+    row = _VTT_TAG_RE.sub("", row)  # <c>, </c>, <00:00:01.234>, <i>
+    return _VTT_TAG_RE.sub("", unescape(row)).strip()
+
+
 def _vtt_to_text(vtt: str) -> str:
     """Flatten WebVTT to prose.
 
@@ -268,7 +274,7 @@ def _vtt_to_text(vtt: str) -> str:
         if timing is None:
             continue
         for row in rows[timing + 1:]:
-            row = unescape(_VTT_TAG_RE.sub("", row)).strip()
+            row = _vtt_line(row)
             if not row or (rolling and lines and row == lines[-1]):
                 continue
             lines.append(row)
@@ -387,7 +393,7 @@ def youtube_transcript(video: str, lang: str = "en") -> SourceResult:
             _yt_dlp_captions(video_id, track_lang, auto=chosen.get("kind") == "asr")
         )
     if not text.strip():
-        raise FetchError(f"the {lang} caption track for {video_id} came back empty")
+        raise FetchError(f"the {track_lang} caption track for {video_id} came back empty")
 
     return SourceResult(
         source="youtube.transcript",
