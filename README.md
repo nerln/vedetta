@@ -105,7 +105,8 @@ the prose someone wrote.
 | `lobsters` | lobste.rs | no |
 | `v2ex` | www.v2ex.com | no |
 | `tweet`, `x` | cdn.syndication.twimg.com, syndication.twitter.com | no |
-| `yt`, `yt-info` | www.youtube.com | no |
+| `yt-info` | www.youtube.com | no |
+| `yt` (transcript) | www.youtube.com | no, but needs `yt-dlp` present — see PARITY.md |
 | `bili` | api.bilibili.com | no |
 | `wiki` | *.wikipedia.org | no |
 | `papers` | api.openalex.org | no |

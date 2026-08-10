@@ -22,7 +22,7 @@ tradeoff or a gap still open.
 | PyPI / npm / crates | — | `pypi`, `npm`, `crates` | Not in agent-reach at all, and the most useful thing here for vetting a dependency: `npm` reports `has_install_scripts`. |
 | Reddit | OpenCLI / rdt-cli + cookie | `reddit` | Needs `vedetta auth set reddit`; Reddit refuses anonymous clients for both tools. |
 | Twitter / X | twitter-cli + browser cookies | `tweet`, `x` | **Anonymous.** Single tweets via the endpoint X's own embed widget uses; timelines via the syndication host. No cookies needed at all. |
-| YouTube | yt-dlp | `yt`, `yt-info` | Transcripts and metadata, no yt-dlp required. |
+| YouTube | yt-dlp | `yt`, `yt-info` | Metadata is anonymous. **Transcript text needs `yt-dlp` already on the machine** — see the note below. |
 | Bilibili | bili-cli | `bili` | Video search. |
 | Wikipedia | — | `wiki` | Not in agent-reach. |
 
@@ -58,6 +58,28 @@ container, or a paid key: the three things this tool exists to avoid.
 
 `vedetta doctor` currently reports **15 of 16 sources reachable**, with Reddit
 the only block — and it names the command that lifts it.
+
+## The YouTube caveat, stated plainly
+
+`vedetta yt-info` is fully anonymous: the watch page returns title, channel,
+duration and view count to a plain request.
+
+`vedetta yt` — the transcript text — is not. YouTube still lists the caption
+tracks in that same page, but fetching a track's `baseUrl` returns
+**HTTP 200 with `Content-Length: 0`**: not a refusal, an empty success. That
+holds across `fmt=json3`, `fmt=vtt`, `fmt=srv3` and the bare XML form, with and
+without a browser User-Agent or Referer, on every video tried. The signed URL
+carries no `pot` proof-of-origin token, which YouTube now mints inside its own
+JS runtime; nothing in the standard library can produce one.
+
+So transcripts fall through to `yt-dlp` **if it is already installed**, invoked
+read-only with an argument list, `--skip-download --no-config`, and a timeout.
+vedetta does not install it and never will — if it is absent you get a clear
+refusal explaining how to install it yourself. `meta["transcript_via"]` always
+reports which path ran, so you are never guessing.
+
+This is the one place vedetta depends on something outside its own source, and
+it is optional, external, and disclosed rather than silently assumed.
 
 ## The one thing that is not a tradeoff
 
