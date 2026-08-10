@@ -25,6 +25,7 @@ from .sources import (
     github_repo,
     github_search,
     hn_search,
+    crates_package,
     npm_package,
     papers_search,
     pypi_package,
@@ -120,6 +121,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("npm", "npm package facts, including install scripts")
     p.add_argument("name")
 
+    p = add("crates", "crates.io package facts")
+    p.add_argument("name")
+
     p = add("hn", "search Hacker News")
     p.add_argument("query")
     p.add_argument("-n", "--limit", type=int, default=15)
@@ -143,6 +147,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-n", "--limit", type=int, default=25)
 
     add("v2ex", "V2EX hot topics")
+
+    p = add("tweet", "read one tweet (anonymous)")
+    p.add_argument("tweet", help="tweet id or status URL")
+
+    p = add("x", "recent tweets from one X account")
+    p.add_argument("handle")
+    p.add_argument("-n", "--limit", type=int, default=20)
 
     p = add("papers", "search scholarly literature (OpenAlex)")
     p.add_argument("query")
@@ -216,10 +227,18 @@ def _dispatch(args) -> SourceResult:
         return pypi_package(args.name)
     if args.command == "npm":
         return npm_package(args.name)
+    if args.command == "crates":
+        return crates_package(args.name)
     if args.command == "hn":
         return hn_search(args.query, limit=args.limit)
     if args.command == "reddit":
         return reddit_search(args.query, limit=args.limit, subreddit=args.subreddit)
+    if args.command in ("tweet", "x"):
+        from . import ch_social
+
+        if args.command == "tweet":
+            return ch_social.twitter_tweet(args.tweet)
+        return ch_social.twitter_profile(args.handle, limit=args.limit)
     if args.command in ("hn-item", "so", "lobsters", "v2ex"):
         from . import ch_discussion as disc
 
@@ -240,15 +259,36 @@ def _dispatch(args) -> SourceResult:
 
 
 def _doctor(fmt: str) -> int:
+    from . import ch_discussion as disc
+    from .search import web_search
+
     checks = [
+        ("search", lambda: web_search("python", limit=1)),
         ("web", lambda: read_web("https://example.com")),
         ("github", lambda: github_repo("python/cpython")),
         ("pypi", lambda: pypi_package("requests")),
         ("npm", lambda: npm_package("left-pad")),
+        ("crates", lambda: crates_package("serde")),
         ("hackernews", lambda: hn_search("python", limit=1)),
-        ("reddit", lambda: reddit_search("python", limit=1)),
+        ("stackexchange", lambda: disc.stackexchange_search("python", limit=1, answers=0)),
+        ("lobsters", lambda: disc.lobsters(limit=1)),
+        ("v2ex", lambda: disc.v2ex_hot()),
         ("papers", lambda: papers_search("interpretability", limit=1)),
+        ("reddit", lambda: reddit_search("python", limit=1)),
     ]
+    from . import ch_social
+
+    checks.append(("twitter", lambda: ch_social.twitter_tweet("20")))
+    try:
+        from . import ch_media
+
+        checks.extend([
+            ("wikipedia", lambda: ch_media.wikipedia("Prompt_engineering")),
+            ("youtube", lambda: ch_media.youtube_transcript("dQw4w9WgXcQ")),
+            ("bilibili", lambda: ch_media.bilibili_search("rust", limit=1)),
+        ])
+    except ImportError:
+        pass
     report = {}
     for name, probe in checks:
         try:
@@ -272,8 +312,9 @@ def _doctor(fmt: str) -> int:
             )
             print(f"  [{mark}] {name}: {status}")
         print(
-            "\n  BLOCKED means the site refuses anonymous clients. vedetta holds no\n"
-            "  credentials by design — that is the tradeoff, not a bug to fix."
+            "\n  BLOCKED means the site refused this client, not that vedetta broke.\n"
+            "  Most blocks lift with `vedetta auth set <platform>` — read-only, and\n"
+            "  the value never leaves the hosts it is bound to. See `vedetta auth status`."
         )
     broken = [v for v in report.values() if not (v == "ok" or v.startswith("blocked:"))]
     return 0 if not broken else 1

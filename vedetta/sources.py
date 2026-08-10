@@ -30,6 +30,7 @@ REDDIT_HOST = "www.reddit.com"
 PYPI_HOST = "pypi.org"
 NPM_HOST = "registry.npmjs.org"
 OPENALEX_HOST = "api.openalex.org"
+CRATES_HOST = "crates.io"
 
 # Reddit serves anonymous clients a block page unless the UA looks like a browser.
 _BROWSER_UA = (
@@ -270,6 +271,34 @@ def npm_package(name: str) -> SourceResult:
     if data.get("description"):
         items.append(_pack(str(data["description"]), f"https://www.npmjs.com/package/{name}", nonce, max_chars=4_000))
     return SourceResult(source="npm", query=name, items=items, meta=facts)
+
+
+def crates_package(name: str) -> SourceResult:
+    if not re.match(r"^[A-Za-z0-9_-]{1,64}$", name):
+        raise FetchError("invalid crate name")
+    nonce = new_nonce()
+    data = _json_fetch(CRATES_HOST, f"/api/v1/crates/{quote(name)}")
+    crate = data.get("crate") or {}
+    versions = data.get("versions") or []
+    newest = versions[0] if versions else {}
+    facts = {
+        "name": crate.get("name"),
+        "newest_version": crate.get("newest_version"),
+        "downloads": crate.get("downloads"),
+        "recent_downloads": crate.get("recent_downloads"),
+        "license": newest.get("license"),
+        "repository": crate.get("repository"),
+        "homepage": crate.get("homepage"),
+        "created_at": crate.get("created_at"),
+        "updated_at": crate.get("updated_at"),
+        "version_count": len(versions),
+        "yanked_versions": sum(1 for v in versions if v.get("yanked")),
+    }
+    items = []
+    if crate.get("description"):
+        items.append(_pack(str(crate["description"]),
+                           f"https://crates.io/crates/{name}", nonce, max_chars=4_000))
+    return SourceResult(source="crates", query=name, items=items, meta=facts)
 
 
 # --------------------------------------------------------------------------
