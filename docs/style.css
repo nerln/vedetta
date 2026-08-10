@@ -133,7 +133,12 @@ nav.voci a:hover { color: var(--text); }
   }
   .hero h1 { font-size: clamp(42px, 4.3vw, 58px); max-width: 13ch; }
   .hero .sottotitolo { font-size: 17px; max-width: 46ch; }
-  .hero .numeri { gap: var(--s6); }
+  /* Quattro numeri in una colonna stretta cadono 3+1, che legge come un
+   * errore. Meglio dichiarare la griglia 2×2 che sperare nel wrap. */
+  .hero .numeri {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: var(--s5) var(--s6);
+  }
   .hero .numeri .n { font-size: 21px; }
   .hero pre.schermo { font-size: 11.5px; padding: var(--s4); }
 }
