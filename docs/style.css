@@ -118,8 +118,25 @@ nav.voci a:hover { color: var(--text); }
 
 /* ------------------------------------------------------------------- hero */
 
-.hero { padding: var(--s10) 0 var(--s9); }
+.hero { padding: var(--s9) 0 var(--s8); }
 .hero .wrap { display: grid; grid-template-columns: 1fr; gap: var(--s8); }
+
+/* Da qui in su la pagina è larga abbastanza da mostrare il prodotto accanto
+ * alla promessa. Sotto, il terminale scende sotto il titolo: meglio scorrere
+ * che comprimere del monospaziato. */
+@media (min-width: 1060px) {
+  .hero { padding: var(--s8) 0 var(--s9); }
+  .hero .wrap {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+    gap: var(--s7);
+    align-items: center;
+  }
+  .hero h1 { font-size: clamp(42px, 4.3vw, 58px); max-width: 13ch; }
+  .hero .sottotitolo { font-size: 17px; max-width: 46ch; }
+  .hero .numeri { gap: var(--s6); }
+  .hero .numeri .n { font-size: 21px; }
+  .hero pre.schermo { font-size: 11.5px; padding: var(--s4); }
+}
 
 .hero h1 {
   font-size: clamp(40px, 6.4vw, 74px);
