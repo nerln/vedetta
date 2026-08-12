@@ -345,11 +345,27 @@ def _doctor(fmt: str) -> int:
     return 0 if not broken else 1
 
 
-def main(argv: list[str] | None = None) -> int:
+def parse(argv: list[str] | None = None):
+    """Parse a vedetta command line and settle the shared defaults."""
     args = build_parser().parse_args(argv)
     # Subcommand-side flags win; otherwise fall back to the pre-command value.
     args.format = args.format or "fenced"
     args.max_chars = args.max_chars or 120_000
+    return args
+
+
+def render(args) -> str:
+    """Everything a vedetta run puts on stdout, as a string.
+
+    ``main`` prints this and the MCP server returns it. One function means the
+    two surfaces cannot drift into fencing content differently, which is the
+    only way a second surface could quietly become the unsafe one.
+    """
+    return _render(_dispatch(args), args.format)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse(argv)
     if args.command == "doctor":
         return _doctor(args.format)
     if args.command == "auth":
@@ -359,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"vedetta: {exc}", file=sys.stderr)
             return 2
     try:
-        result = _dispatch(args)
+        out = render(args)
     except FetchError as exc:
         # A stored secret must never surface in an error message.
         from .auth import scrub
@@ -368,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except KeyboardInterrupt:
         return 130
-    print(_render(result, args.format))
+    print(out)
     return 0
 
 

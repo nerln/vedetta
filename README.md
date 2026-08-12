@@ -138,6 +138,62 @@ vedetta auth set reddit      # reads from stdin, not argv
 vedetta auth clear reddit
 ```
 
+## MCP server
+
+`bin/vedetta-mcp` speaks JSON-RPC 2.0 over stdio, for agents that reach tools
+that way rather than through a shell. It is the same reads as the CLI, and
+deliberately not more.
+
+**One fencing path.** Every tool builds the command line a person would have
+typed, hands it to the CLI's own parser, and returns exactly what the CLI would
+have printed: fence markers, nonce, line prefixes, warnings and all. A test
+asserts the two strings match. A second surface that assembled its own reply
+would be free to hand back cleaner-looking raw text, and unfenced web content
+arriving through an official-looking tool is worse than no tool at all.
+
+| Tool | |
+|---|---|
+| `vedetta_read` | one public page as fenced text |
+| `vedetta_search` | web search, fenced, with validated result URLs |
+| `vedetta_check` | vet a dependency: pypi, npm, crates or github |
+| `vedetta` | the other fifteen sources behind one schema |
+
+Fifteen sources sit behind a dispatcher because tool schemas are re-sent in
+every session whether or not they are called, so nineteen schemas would be paid
+for continuously to be used occasionally.
+
+**What is absent, and why.** `auth set|clear|status` is not exposed: the
+credential store belongs to the person whose credentials they are, and over
+stdio `auth set` reads from the same stream that carries the requests, so it
+would eat one. `doctor` is not exposed: it fires a dozen live requests to
+answer a question only the person installing vedetta has. Nothing that writes is
+exposed because vedetta has no write path: `fetch()` has no `method`
+parameter.
+
+**The host allowlist.** Set `VEDETTA_ALLOW_HOST` in the registration and it
+becomes a floor: a caller may pass `allow_host` to narrow the fetch further, and
+entries outside the floor are dropped rather than honoured. There is no argument
+shape that reaches a host the operator did not already permit. Note what this
+does and does not cover, on the CLI as here: `--allow-host` binds the two
+commands that take a caller-supplied URL, `read` and `feed`. The API-backed
+sources go to their own fixed hosts and were never governed by it.
+
+Register it yourself. Several tools write `~/.claude.json` and none of them
+takes a lock, so let the CLI do the write:
+
+```bash
+claude mcp add --scope user vedetta /path/to/vedetta/bin/vedetta-mcp
+# optionally pinned to a set of hosts:
+claude mcp add --scope user --env VEDETTA_ALLOW_HOST=github.com,pypi.org \
+  vedetta /path/to/vedetta/bin/vedetta-mcp
+```
+
+Measured on an M-series Mac: 20.7 MB resident after `tools/list`, 32.5 MB after
+two live fetches, settling to 28.6 MB. Most of that is the interpreter and
+TLS: a bare `python3` is 9.0 MB and `import vedetta` alone is 20.2 MB, since
+the fence needs `unicodedata` and the fetcher needs `ssl`. It holds no daemon, no
+timer and no thread: idle CPU time does not move.
+
 ## Install
 
 ```bash

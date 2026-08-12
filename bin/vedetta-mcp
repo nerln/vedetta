@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""vedetta's MCP server. Claude Code launches it; it speaks JSON-RPC on stdio."""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, ROOT)
+
+from vedetta.mcp import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())
