@@ -10,6 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nerln.github.io/vedetta/">
 <meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://nerln.github.io/vedetta/">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 3v18M7 8h10' stroke='%235fc9a8' stroke-width='1.6' stroke-linecap='round'/><circle cx='12' cy='6' r='2.6' fill='none' stroke='%235fc9a8' stroke-width='1.6'/><path d='M6 21h12' stroke='%235fc9a8' stroke-width='1.6' stroke-linecap='round'/></svg>">
 </head>
@@ -55,7 +56,7 @@
         <div><span class="n">17</span><span class="e">sources, no API keys</span></div>
         <div><span class="n">0</span><span class="e">runtime dependencies</span></div>
         <div><span class="n">0</span><span class="e">write paths in the code</span></div>
-        <div><span class="n">116</span><span class="e">tests, each named for an attack</span></div>
+        <div><span class="n">144</span><span class="e">tests, each named for an attack</span></div>
       </div>
     </div>
 
@@ -351,6 +352,50 @@
             Configure read-only access with: vedetta auth set reddit
 
 <span class="nota">  BLOCKED means the site refused this client, not that vedetta broke.</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- -------------------------------------------------------------------- mcp -->
+
+<section id="mcp">
+  <div class="wrap">
+    <div class="intestazione" data-anima>
+      <span class="occhiello">For your coding agent</span>
+      <h2>The same fence, reached over stdio.</h2>
+      <p>
+        <code>bin/vedetta-mcp</code> speaks JSON-RPC 2.0 for agents that reach
+        tools that way rather than through a shell. Every tool builds the
+        command line a person would have typed, hands it to the CLI's own
+        parser, and returns exactly what the CLI would have printed: fence
+        markers, nonce, line prefixes, warnings and all. A test asserts the
+        two strings match, so nothing this server returns is ever unfenced.
+      </p>
+    </div>
+
+    <table class="tavola" data-anima>
+      <thead>
+        <tr><th>Tool</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>vedetta_read</code></td><td>one public page as fenced text</td></tr>
+        <tr><td><code>vedetta_search</code></td><td>web search, fenced, with validated result URLs</td></tr>
+        <tr><td><code>vedetta_check</code></td><td>vet a dependency: pypi, npm, crates or github</td></tr>
+        <tr><td><code>vedetta</code></td><td>the other fifteen sources behind one schema</td></tr>
+      </tbody>
+    </table>
+
+    <div class="terminale" data-anima style="margin-top: var(--s7)">
+      <div class="testata">
+        <div class="pallini"><i></i><i></i><i></i></div>
+        <span class="titolo">register vedetta</span>
+      </div>
+<pre class="schermo"><span class="cmd">claude mcp add --scope user vedetta /path/to/vedetta/bin/vedetta-mcp</span>
+
+<span class="nota"># optionally pinned to a set of hosts, which then becomes a floor:</span>
+<span class="nota"># a caller may narrow it further but never reach a host outside it</span>
+<span class="cmd">claude mcp add --scope user --env VEDETTA_ALLOW_HOST=github.com,pypi.org \
+  vedetta /path/to/vedetta/bin/vedetta-mcp</span></pre>
     </div>
   </div>
 </section>
